@@ -1,14 +1,14 @@
-# Komponen pihak ketiga
+# Third-party components
 
-Kode Lintang Launcher memakai lisensi MIT (lihat `LICENSE`). Komponen berikut memakai lisensinya masing-masing. Teks lengkapnya ada di folder `licenses/`.
+Lintang Launcher itself is under the MIT license (see `LICENSE`). The components below keep their own licenses. The full texts are in `licenses/`.
 
-| Komponen | Dipakai untuk | Lisensi |
+| Component | Used for | License |
 |---|---|---|
-| [PSPSDK](https://github.com/pspdev/pspsdk) | Pustaka sistem PSP | BSD |
-| [newlib](https://github.com/pspdev/newlib) | Pustaka standar C | BSD dan sejenisnya |
-| [pthread-embedded](https://github.com/pspdev/pthread-embedded) | Ditautkan otomatis oleh toolchain | LGPL |
-| [stb_image](https://github.com/nothings/stb) | Membaca gambar PNG | MIT / domain publik |
-| [Figtree](https://github.com/erikdkennedy/figtree) | Font huruf Latin | SIL OFL 1.1 |
-| [Noto Sans JP](https://github.com/notofonts/noto-cjk) | Font huruf Jepang | SIL OFL 1.1 |
+| [PSPSDK](https://github.com/pspdev/pspsdk) | PSP system libraries | BSD |
+| [newlib](https://github.com/pspdev/newlib) | C standard library | BSD and similar |
+| [pthread-embedded](https://github.com/pspdev/pthread-embedded) | Linked in by the toolchain | LGPL |
+| [stb_image](https://github.com/nothings/stb) | Reading PNG images | MIT / public domain |
+| [Figtree](https://github.com/erikdkennedy/figtree) | Latin font | SIL OFL 1.1 |
+| [Noto Sans JP](https://github.com/notofonts/noto-cjk) | Japanese font | SIL OFL 1.1 |
 
-pthread-embedded ditautkan secara statis. Seluruh kode sumber launcher ada di repositori ini, sehingga siapa pun bisa membangun ulang program dengan versi pustaka tersebut yang sudah diubah.
+pthread-embedded is linked statically. The complete source of the launcher is in this repository, so anyone can rebuild it with a modified version of that library.

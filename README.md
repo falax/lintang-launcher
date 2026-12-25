@@ -1,63 +1,72 @@
 # Lintang Launcher
 
-Launcher untuk PSP dengan tampilan bergaya konsol modern. Tekan tombol HOME di layar pembuka dan langsung masuk ke beranda, tanpa layar pilih profil.
+A PS5-style game launcher for the Sony PSP. Press the HOME button on the opening screen and you go straight to your games, with no profile screen in between.
 
-*A PS5-inspired game launcher for the Sony PSP (custom firmware required). Interface languages: English, Indonesian, Japanese, Spanish, Turkish.*
+**English** | [Bahasa Indonesia](README.id.md)
 
 ![Demo](docs/demo.gif)
 
-## Fitur
-- Animasi pembuka, transisi beranda, dan latar yang mengikuti game terpilih
-- Membaca ISO, CSO, ZSO, homebrew, PSN, PS1, dan UMD (sampai 300 judul)
-- Tab Game dan Homebrew, halaman Koleksi, dan urutan terakhir dimainkan
-- Lima bahasa: English, Indonesia, 日本語, Español, Türkçe
-- Musik latar dan efek suara yang bisa diganti dengan WAV sendiri
+## Features
+- Opening animation, home screen transitions, and backgrounds that follow the selected game
+- Reads ISO, CSO, ZSO, homebrew, PSN, PS1, and UMD (up to 300 titles)
+- Games and Homebrew tabs, a full library page, and recently played sorting
+- Five languages: English, Indonesian, 日本語, Español, Türkçe
+- Background music and sound effects that you can replace with your own WAV files
 
-| Beranda | Koleksi | Pengaturan |
+| Home | Library | Settings |
 |---|---|---|
-| ![](docs/beranda.png) | ![](docs/koleksi.png) | ![](docs/pengaturan.png) |
+| ![](docs/home.png) | ![](docs/library.png) | ![](docs/settings.png) |
 
-Game di gambar adalah contoh fiktif.
+The games shown are made up for the screenshots.
 
-## Syarat
-PSP dengan custom firmware (ARK-4, PRO, atau ME).
+## Requirements
+A PSP with custom firmware (ARK-4, PRO, or ME).
 
-## Pasang
-1. Unduh `Lintang-Launcher.zip` dari [halaman Releases](../../releases/latest).
-2. Salin folder `PSP` ke Memory Stick, gabungkan dengan yang sudah ada.
-3. Di PSP, buka **Game > Memory Stick > Lintang Launcher**.
+## Install
+1. Download `Lintang-Launcher.zip` from [Releases](../../releases/latest) and extract it.
+2. Copy the `PSP` folder to your Memory Stick and merge it with the existing one. On a Mac, copy only the `LINTANG` folder into `PSP/GAME`, because "Replace" would delete your old folder.
+3. On the PSP, open **Game > Memory Stick > Lintang Launcher**.
 
-Game dibaca dari `ms0:/ISO` dan `ms0:/PSP/GAME`. Untuk menjadikannya launcher bawaan ARK-4, pakai `Lintang-Default-ARK4.zip` dan ikuti `BACA-DULU.txt` di dalamnya.
+Games are read from `ms0:/ISO` and `ms0:/PSP/GAME`.
 
-## Tombol
-| Tombol | Fungsi |
+## Use it as the default launcher (ARK-4)
+1. In `ms0:/PSP/SAVEDATA/ARK_01234`, rename `VBOOT.PBP` to `VBOOT_ORIGINAL.PBP` to keep a backup.
+2. Copy `VBOOT.PBP` and `HOMEKEY.PRX` from `Lintang-Default-ARK4.zip` into that folder.
+3. Open **Custom Launcher** from the Game column and check that your games start.
+4. Turn on **Custom Firmware Settings > Autoboot Launcher**, then power the PSP off completely and on again.
+
+To get back to the XMB, power on while holding SELECT, then turn Autoboot Launcher off.
+
+## Controls
+| Button | Action |
 |---|---|
-| HOME | Masuk dari layar pembuka; di beranda: keluar ke XMB |
-| Kiri / Kanan | Pilih game |
-| X / O | Mainkan / kembali |
-| L / R | Tab Game / Homebrew |
-| START | Pengaturan |
+| HOME | Enter from the opening screen; on the home screen: exit to XMB |
+| Left / Right | Choose a game |
+| Up | Go to the tabs and the settings icon |
+| X / O | Play / back |
+| L / R | Games / Homebrew tab |
+| START | Settings |
 
-## Status pengujian
-Diuji di emulator PPSSPP. Laporan dari PSP asli sangat membantu: tulis di [Issues](../../issues) tipe PSP, custom firmware, versi launcher, dan apa yang terjadi.
+## Language
+Press **START** and change the first row (globe icon). All text lives in `src/lang.h`, and translation fixes are welcome. Titles written in kanji are shown by file name.
 
-## Bahasa
-Ganti di **START > baris pertama (ikon bola dunia)**. Semua teks ada di `src/lang.h`; perbaikan terjemahan sangat diterima. Judul game berhuruf kanji ditampilkan dengan nama file.
+## Your own sounds
+Create a `SOUND` folder next to `EBOOT.PBP` and add 16-bit PCM WAV files named `nav`, `ok`, `back`, `boot`, `enter`, `tab`, or `music`.
 
-## Suara sendiri
-Buat folder `SOUND` di samping `EBOOT.PBP`, isi dengan WAV PCM 16-bit bernama `nav`, `ok`, `back`, `boot`, `enter`, `tab`, atau `music`.
+## Tested on
+A real PSP running ARK-4, and the PPSSPP emulator. PRO and ME have not been tested yet. If something goes wrong, open an [issue](../../issues) with your PSP model, custom firmware, launcher version, and what happened.
 
-## Membangun dari kode sumber
-Pasang toolchain [pspdev](https://github.com/pspdev/pspdev), lalu:
+## Build from source
+Install the [pspdev](https://github.com/pspdev/pspdev) toolchain, then run:
 
 ```sh
 make
 make -C HOMEKEY
 ```
 
-Hasilnya `EBOOT.PBP` dan `HOMEKEY/homekey.prx`. Taruh keduanya di `PSP/GAME/LINTANG/` dan ganti nama yang kedua menjadi `HOMEKEY.PRX`. Aset di `data/` sudah jadi; pembuatnya ada di `assets/`.
+This gives you `EBOOT.PBP` and `HOMEKEY/homekey.prx`. Put both in `PSP/GAME/LINTANG/` and rename the second one to `HOMEKEY.PRX`. The files in `data/` are ready to use; the scripts that made them are in `assets/`.
 
-## Lisensi
-MIT, lihat [LICENSE](LICENSE). Komponen lain: [THIRD-PARTY.md](THIRD-PARTY.md).
+## License
+MIT, see [LICENSE](LICENSE). Other components: [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Proyek penggemar, tidak berafiliasi dengan atau didukung oleh Sony. PSP, PS5, dan PlayStation adalah merek dagang Sony Interactive Entertainment. Repositori ini tidak berisi game, firmware, logo, atau suara milik Sony.
+This is a fan project, not affiliated with or endorsed by Sony. PSP, PS5, and PlayStation are trademarks of Sony Interactive Entertainment. This repository contains no games, firmware, logos, or sounds from Sony.

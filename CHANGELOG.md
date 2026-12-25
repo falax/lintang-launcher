@@ -1,15 +1,15 @@
-# Riwayat versi
+# Changelog
 
 ## 1.3.0
-- Pilihan bahasa: English, Indonesia, Jepang, Spanyol, Turki
+- Language setting: English, Indonesian, Japanese, Spanish, Turkish
 
 ## 1.2.0
-- Ikon terpilih berbentuk persegi 97 x 97 piksel
-- Thumbnail disimpan di resolusi asli supaya lebih tajam
-- Nama game pindah ke bawah deretan ikon
+- The selected icon is now a 97 x 97 pixel square
+- Thumbnails are kept at full resolution, so they look sharper
+- The game name sits below the icon row
 
 ## 1.1.0
-- Ikon terpilih diubah dari lebar menjadi persegi
+- The selected icon changed from wide to square
 
 ## 1.0.0
-- Versi pertama: animasi pembuka, beranda, koleksi, pengaturan, dan suara
+- First version: opening animation, home screen, library, settings, and sound
