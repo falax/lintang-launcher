@@ -1,8 +1,8 @@
 TARGET = lintang
-OBJS = src/main.o src/gfx.o src/snd.o src/games.o src/data.o src/imports.o
+OBJS = src/main.o src/gfx.o src/snd.o src/games.o src/media.o src/player.o src/web.o src/video.o src/mp4.o src/data.o src/imports.o
 CFLAGS = -O2 -G0 -Wall -Wno-misleading-indentation -ffast-math -fno-strict-aliasing
 ASFLAGS = $(CFLAGS)
-LIBS = -lpspgu -lpspaudio -lpsppower -lpspumd -lpsprtc -lm
+LIBS = -lpspgu -lpspaudio -lpsppower -lpspumd -lpsprtc -ljpeg -lpspwlan -lm
 BUILD_PRX = 1
 PSP_FW_VERSION = 371
 PSP_LARGE_MEMORY = 0

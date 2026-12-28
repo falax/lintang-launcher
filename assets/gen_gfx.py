@@ -105,6 +105,32 @@ def btn(k):
 for i,k in enumerate('xots'): spr('B_'+k.upper(),66+i*16,137,14,14,btn(k))
 def bat(): lw(1.2); rr(.8,1.8,16,8.4,2.2); c.stroke(); rr(17.6,4,1.8,4,.8); c.fill()
 spr('BATT',134,137,20,12,bat)
+# media icons
+def photo_(k):
+    def f():
+        c.scale(k,k); lw(1.6); rr(2.4,3.6,15.2,12.8,2.8); c.stroke(); c.arc(7,8,1.5,0,7); c.fill(); c.move_to(3.4,14.6); c.line_to(8.2,10.6); c.line_to(10.6,12.6); c.line_to(13.4,9.4); c.line_to(16.6,12.8); c.stroke()
+    return f
+def note_(k):
+    def f(): c.scale(k,k); note()
+    return f
+def pause():
+    rr(5,4,3.6,12,1.1); c.fill(); rr(11.4,4,3.6,12,1.1); c.fill()
+def skip(d):
+    def f():
+        if d<0: c.translate(20,0); c.scale(-1,1)
+        c.move_to(4.5,4.8); c.line_to(12.4,10); c.line_to(4.5,15.2); c.close_path(); c.fill_preserve(); lw(1); c.stroke(); rr(13.6,4.4,2.2,11.2,.9); c.fill()
+    return f
+def search():
+    lw(1.8); c.arc(8.6,8.6,5.4,0,7); c.stroke(); c.move_to(12.8,12.8); c.line_to(17,17); c.stroke()
+def film():
+    lw(1.6); c.move_to(4.2,4); c.line_to(15.8,4); c.curve_to(17,4,17.6,4.6,17.6,5.8); c.line_to(17.6,14.2); c.curve_to(17.6,15.4,17,16,15.8,16); c.line_to(4.2,16); c.curve_to(3,16,2.4,15.4,2.4,14.2); c.line_to(2.4,5.8); c.curve_to(2.4,4.6,3,4,4.2,4); c.close_path(); c.stroke(); c.move_to(8.3,7.2); c.line_to(13,10); c.line_to(8.3,12.8); c.close_path(); c.fill()
+def head(x,y): c.move_to(x-2.6,y-2.6); c.line_to(x,y); c.line_to(x-2.6,y+2.6); c.stroke()
+def shuf():
+    lw(1.6); c.move_to(3,6); c.line_to(6,6); c.line_to(13,14); c.line_to(17,14); c.stroke(); c.move_to(3,14); c.line_to(6,14); c.line_to(8,11.7); c.stroke(); c.move_to(11,8.3); c.line_to(13,6); c.line_to(17,6); c.stroke(); head(17,6); head(17,14)
+def rep():
+    lw(1.6); c.move_to(4,9.5); c.line_to(4,8.5); c.curve_to(4,6.8,5,6,6.6,6); c.line_to(16,6); c.stroke(); head(16.4,6); c.move_to(16,10.5); c.line_to(16,11.5); c.curve_to(16,13.2,15,14,13.4,14); c.line_to(4,14); c.stroke(); c.save(); c.translate(20,0); c.scale(-1,1); head(16.4,14); c.restore()
+spr('BIG_PHOTO',84,164,44,44,photo_(2.2)); spr('BIG_NOTE',132,164,44,44,note_(2.2)); spr('BIG_GLOBE',180,164,44,44,lambda:(c.scale(2.2,2.2),globe())); spr('BIG_FILM',184,8,44,44,lambda:(c.scale(2.2,2.2),film())); spr('I_FILM',108,234,I,I,film)
+for i,(n,f) in enumerate([('I_PHOTO',photo_(1)),('I_PAUSE',pause),('I_PREV',skip(-1)),('I_NEXT',skip(1)),('I_SHUF',shuf),('I_REP',rep),('I_SEARCH',search)]): spr(n,84+i*21,212,I,I,f)
 # a light beam: bright at the apex, feathered edges
 bw,bh=64,96; a=np.mgrid[0:bh,0:bw].astype(np.float32); ex=np.abs(a[1]-(bw-1)/2)/(bw/2)
 sheet[160:160+bh,0:bw]=np.clip(1-ex,0,1)**1.6*(1-a[0]/bh)**1.35; defs.append(('BEAM',0,160,bw,bh))

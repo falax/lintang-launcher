@@ -2,6 +2,7 @@
 #include <pspiofilemgr.h>
 #include <psploadexec_kernel.h>
 #include <pspumd.h>
+#include <pspsdk.h>
 #include <psprtc.h>
 #include <psputility_sysparam.h>
 #include <stdio.h>
@@ -13,18 +14,19 @@
 #include "lang.h"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_BMP
 #define STBI_NO_STDIO
 #define STBI_NO_HDR
 #define STBI_NO_THREAD_LOCALS
 #define STBI_NO_LINEAR
-#define STBI_MAX_DIMENSIONS 2048
+#define STBI_MAX_DIMENSIONS 8192
 #include "stb_image.h"
 
 int sctrlKernelLoadExecVSHWithApitype(int apitype, const char *file, struct SceKernelLoadExecVSHParam *param);
 int sctrlHENGetVersion(void); void sctrlSESetUmdFile(char *file); void sctrlSESetBootConfFileIndex(int index); void sctrlSESetDiscType(int type);
 
 Game *games[MAXG]; volatile int nGames, scanDone, heroWant = -1, heroCur = -1, heroPrev = -1, icoWant = -1;
-Hero heroes[NHERO]; char appDir[256]; static char selfPath[256]; Cfg cfg = {1, 1, 0, 0, L_EN};
+Hero heroes[NHERO]; char appDir[256]; char selfPath[256]; Cfg cfg = {1, 1, 0, 0, L_EN, 0, 1};
 
 // ---- random access into .iso / .cso / .zso ------------------------------------------------------
 typedef struct { SceUID fd; int kind, align; u32 bsz, have; unsigned char *blk, *tmp; } Src;
@@ -253,14 +255,14 @@ static void cfg_load(void) {
 	cfg.lang = L_ID; // files from before 1.3 have no language line; those versions were Indonesian only
 	while (fgets(l, sizeof l, h)) {
 		int v; u32 t; char p[256]; l[strcspn(l, "\r\n")] = 0;
-		if (sscanf(l, "sfx=%d", &v) == 1) cfg.sfx = !!v; else if (sscanf(l, "music=%d", &v) == 1) cfg.music = !!v; else if (sscanf(l, "sort=%d", &v) == 1) cfg.sort = !!v; else if (sscanf(l, "shortboot=%d", &v) == 1) cfg.shortBoot = !!v; else if (sscanf(l, "lang=%d", &v) == 1) cfg.lang = v >= 0 && v < LANGS ? v : L_EN;
+		if (sscanf(l, "sfx=%d", &v) == 1) cfg.sfx = !!v; else if (sscanf(l, "music=%d", &v) == 1) cfg.music = !!v; else if (sscanf(l, "sort=%d", &v) == 1) cfg.sort = !!v; else if (sscanf(l, "shortboot=%d", &v) == 1) cfg.shortBoot = !!v; else if (sscanf(l, "shuffle=%d", &v) == 1) cfg.shuffle = !!v; else if (sscanf(l, "repeat=%d", &v) == 1) cfg.repeat = v < 0 || v > 2 ? 1 : v; else if (sscanf(l, "lang=%d", &v) == 1) cfg.lang = v >= 0 && v < LANGS ? v : L_EN;
 		else if (sscanf(l, "played=%lu %255[^\n]", (unsigned long *)&t, p) == 2 && nHist < 64) { hist[nHist].t = t; strcpy(hist[nHist].p, p); nHist++; }
 	}
 	fclose(h);
 }
 void cfg_save(void) {
 	char f[300]; int i; snprintf(f, sizeof f, "%sLINTANG.TXT", appDir); FILE *h = fopen(f, "w"); if (!h) return;
-	fprintf(h, "sfx=%d\nmusic=%d\nsort=%d\nshortboot=%d\nlang=%d\n", cfg.sfx, cfg.music, cfg.sort, cfg.shortBoot, cfg.lang);
+	fprintf(h, "sfx=%d\nmusic=%d\nsort=%d\nshortboot=%d\nlang=%d\nshuffle=%d\nrepeat=%d\n", cfg.sfx, cfg.music, cfg.sort, cfg.shortBoot, cfg.lang, cfg.shuffle, cfg.repeat);
 	for (i = 0; i < nHist; i++) fprintf(h, "played=%lu %s\n", (unsigned long)hist[i].t, hist[i].p);
 	fclose(h);
 }
@@ -271,6 +273,9 @@ void mark_played(Game *g) {
 	memmove(&hist[1], &hist[0], sizeof hist[0] * i); hist[0].t = g->last; snprintf(hist[0].p, sizeof hist[0].p, "%s", g->path); cfg_save();
 }
 int have_cfw(void) { return (sctrlHENGetVersion() & 0xFFFF0000) != 0x80020000; }
+int run_homebrew(const char *file, char *args, int len) { // args: NUL separated, the first one is the file itself
+	struct SceKernelLoadExecVSHParam p; memset(&p, 0, sizeof p); p.size = sizeof p; p.args = len; p.argp = args; p.key = "game"; return have_cfw() ? sctrlKernelLoadExecVSHWithApitype(strncmp(file, "ef0", 3) ? 0x141 : 0x152, file, &p) : 0x8002013A;
+}
 int launch(Game *g) {
 	struct SceKernelLoadExecVSHParam p; memset(&p, 0, sizeof p); p.size = sizeof p; int ef = !strncmp(g->path, "ef0", 3), api; const char *f = g->path;
 	p.argp = g->path; p.key = "game";
@@ -286,7 +291,7 @@ int launch(Game *g) {
 }
 // ---- background loader --------------------------------------------------------------------------
 static int worker(SceSize a, void *b) {
-	int i;
+	int i; pspSdkDisableFPUExceptions();
 	scan_umd(); scan_iso("ms0:/ISO", 0); scan_game("ms0:/PSP/GAME", 0);
 	SceUID ef = sceIoDopen("ef0:/"); if (ef >= 0) { sceIoDclose(ef); scan_iso("ef0:/ISO", 0); scan_game("ef0:/PSP/GAME", 0); }
 	scanDone = 1;
@@ -294,6 +299,7 @@ static int worker(SceSize a, void *b) {
 		int w = heroWant, busy = 0, c = icoWant;
 		if (w >= 0 && w < nGames) { load_hero(w); if (heroWant == w) heroWant = -1; busy = 1; }
 		else if (c >= 0 && c < nGames && !games[c]->icoState) { load_icon(games[c]); busy = 1; }
+		else if (media_work()) busy = 1;
 		else for (i = 0; i < nGames; i++) if (!games[i]->icoState) { load_icon(games[i]); busy = 1; break; }
 		if (!busy) sceKernelDelayThread(15000);
 	}

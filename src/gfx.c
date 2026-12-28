@@ -14,6 +14,7 @@ typedef struct { u32 c; float x, y, z; } VC;
 #define VT (GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D)
 #define VCT (GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_3D)
 
+static void ctab_init(void);
 static const void *bound; static float iw = 1, ih = 1; static int texOn = -1, addMode = -1;
 static unsigned char cpmap[0x180];
 
@@ -24,15 +25,8 @@ void swizzle(unsigned char *out, const unsigned char *in, int wb, int h) {
 		for (k = 0; k < 8; k++, s += wb, out += 16) memcpy(out, s, 16);
 	}
 }
-void gfx_init(void) {
-	int i;
-	for (i = 0; i < 256; i++) clut[i] = ((u32)i << 24) | 0xFFFFFF;
-	swizzle(sprSw, bin_spr, 256, 256); swizzle(fontSw, bin_font, 512, FONT_TH); swizzle(jpSw0, bin_jp0, 512, JP_TH0); swizzle(jpSw1, bin_jp1, 512, JP_TH1);
-	memset(cpmap, 255, sizeof cpmap);
-	for (i = 0; i < NCHARS; i++) if (CHARS[i] < 0x180) cpmap[CHARS[i]] = i;
-	sceKernelDcacheWritebackInvalidateAll();
-	sceGuInit(); sceGuStart(GU_DIRECT, list);
-	sceGuDrawBuffer(GU_PSM_8888, (void *)0, 512); sceGuDispBuffer(480, 272, (void *)0x88000, 512); sceGuDepthBuffer((void *)0x110000, 512);
+void (*gfx_overlay)(void); static int dirty; // system dialogs draw on top of ours and change the graphics state
+static void state(void) {
 	sceGuOffset(2048 - 240, 2048 - 136); sceGuViewport(2048, 2048, 480, 272); sceGuDepthRange(65535, 0);
 	sceGuScissor(0, 0, 480, 272); sceGuEnable(GU_SCISSOR_TEST);
 	sceGuDisable(GU_DEPTH_TEST); sceGuDepthMask(GU_TRUE); sceGuDisable(GU_CULL_FACE); sceGuDisable(GU_LIGHTING);
@@ -42,14 +36,25 @@ void gfx_init(void) {
 	sceGuSetMatrix(GU_PROJECTION, &o); sceGuSetMatrix(GU_VIEW, &id); sceGuSetMatrix(GU_MODEL, &id); sceGuSetMatrix(GU_TEXTURE, &id);
 	sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA); sceGuTexFilter(GU_LINEAR, GU_LINEAR); sceGuTexWrap(GU_CLAMP, GU_CLAMP);
 	sceGuClutMode(GU_PSM_8888, 0, 0xFF, 0); sceGuClutLoad(32, clut);
+}
+void gfx_init(void) {
+	int i;
+	for (i = 0; i < 256; i++) clut[i] = ((u32)i << 24) | 0xFFFFFF;
+	swizzle(sprSw, bin_spr, 256, 256); swizzle(fontSw, bin_font, 512, FONT_TH); swizzle(jpSw0, bin_jp0, 512, JP_TH0); swizzle(jpSw1, bin_jp1, 512, JP_TH1);
+	ctab_init(); memset(cpmap, 255, sizeof cpmap);
+	for (i = 0; i < NCHARS; i++) if (CHARS[i] < 0x180) cpmap[CHARS[i]] = i;
+	sceKernelDcacheWritebackInvalidateAll();
+	sceGuInit(); sceGuStart(GU_DIRECT, list);
+	sceGuDrawBuffer(GU_PSM_8888, (void *)0, 512); sceGuDispBuffer(480, 272, (void *)0x88000, 512); sceGuDepthBuffer((void *)0x110000, 512);
+	state();
 	sceGuFinish(); sceGuSync(0, 0);
 	sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
 }
 void gfx_begin(void) {
-	sceGuStart(GU_DIRECT, list); bound = 0; texOn = addMode = -1;
+	sceGuStart(GU_DIRECT, list); bound = 0; texOn = addMode = -1; if (dirty) { dirty = 0; state(); }
 	sceGuClearColor(0xFF000000); sceGuClear(GU_COLOR_BUFFER_BIT); blend(0);
 }
-void gfx_end(void) { sceGuFinish(); sceGuSync(0, 0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
+void gfx_end(void) { sceGuFinish(); sceGuSync(0, 0); if (gfx_overlay) { gfx_overlay(); dirty = 1; } sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
 void blend(int add) {
 	if (add == addMode) return;
 	addMode = add;
@@ -57,7 +62,7 @@ void blend(int add) {
 }
 static void texture(int on) { if (on != texOn) { texOn = on; if (on) sceGuEnable(GU_TEXTURE_2D); else sceGuDisable(GU_TEXTURE_2D); } }
 static void bindT8(const void *p, int w, int h) { texture(1); if (bound == p) return; bound = p; sceGuTexMode(GU_PSM_T8, 0, 0, 1); sceGuTexImage(0, w, h, w, p); iw = 1.f / w; ih = 1.f / h; }
-static void bindImg(const Img *m) { texture(1); if (bound == m->px) return; bound = m->px; sceGuTexMode(m->f16 ? GU_PSM_5650 : GU_PSM_8888, 0, 0, 1); sceGuTexImage(0, m->tw, m->th, m->bw, m->px); iw = 1.f / m->tw; ih = 1.f / m->th; }
+static void bindImg(const Img *m) { texture(1); if (bound == m->px) return; bound = m->px; sceGuTexMode(m->f16 ? GU_PSM_5650 : GU_PSM_8888, 0, 0, !m->lin); sceGuTexImage(0, m->tw, m->th, m->bw, m->px); iw = 1.f / m->tw; ih = 1.f / m->th; }
 static void q(float x, float y, float w, float h, float u0, float v0, float u1, float v1, u32 c) {
 	V *v = sceGuGetMemory(2 * sizeof(V));
 	v[0].u = u0 * iw; v[0].v = v0 * ih; v[0].c = c; v[0].x = x; v[0].y = y; v[0].z = 0;
@@ -80,13 +85,6 @@ void beam(float x, float y, float ang, float len, float w0, u32 c) { // a quad s
 	}
 	sceGuDrawArray(GU_TRIANGLE_STRIP, VT, 4, 0, v);
 }
-void nine(Spr s, float r, float x, float y, float w, float h, u32 c) {
-	if (HID(c)) return;
-	bindT8(sprSw, 256, 256);
-	float X[4] = {x, x + r, x + w - r, x + w}, Y[4] = {y, y + r, y + h - r, y + h};
-	float U[4] = {s.x, s.x + r, s.x + s.w - r, s.x + s.w}, T[4] = {s.y, s.y + r, s.y + s.h - r, s.y + s.h}; int i, j;
-	for (j = 0; j < 3; j++) for (i = 0; i < 3; i++) if (X[i + 1] > X[i] && Y[j + 1] > Y[j]) q(X[i], Y[j], X[i + 1] - X[i], Y[j + 1] - Y[j], U[i], T[j], U[i + 1], T[j + 1], c);
-}
 void grad(float x, float y, float w, float h, u32 tl, u32 tr, u32 bl, u32 br) {
 	VC *v = sceGuGetMemory(4 * sizeof(VC)); u32 c[4] = {tl, tr, bl, br}; int i;
 	texture(0);
@@ -102,21 +100,69 @@ void full(const Img *m, float zoom, float a, int lum) { // whole screen, drawn i
 		q(a0, y0, a1 - a0, h, e + (a0 - x0) / w * (m->w - 2 * e), e, e + (a1 - x0) / w * (m->w - 2 * e), m->h - e, rgba(lum, lum, lum, a));
 	}
 }
-void rimg(const Img *m, float x, float y, float w, float h, float r, float crop, u32 c) { // rounded image; crop 1 = centre square
-	static const float K[5][2] = {{0, 1}, {.383f, .924f}, {.707f, .707f}, {.924f, .383f}, {1, 0}};
-	if (HID(c) || w < 1) return;
-	V *v = sceGuGetMemory(22 * sizeof(V)); int i, k, n = 1; bindImg(m);
-	float uw = m->w * (1 - crop * (1 - 80.f / 144)), u0 = (m->w - uw) / 2;
-	v[0].x = x + w / 2; v[0].y = y + h / 2;
-	for (k = 0; k < 4; k++) for (i = 0; i < 5; i++) {
-		const float *p = K[k & 1 ? 4 - i : i]; float px, py;
-		float s = (k == 0 || k == 1) ? 1 : -1, t = (k == 0 || k == 3) ? -1 : 1;
-		px = s > 0 ? x + w - r + r * p[0] : x + r - r * p[0]; py = t < 0 ? y + r - r * p[1] : y + h - r + r * p[1];
-		v[n].x = px; v[n].y = py; n++;
+// Smooth "squircle" corners, built from geometry so any radius works. Edges get a one pixel feather.
+#define CS 8
+#define NPT (4 * (CS + 1))
+static float ctab[2][CS + 1];
+static void ctab_init(void) { int i; for (i = 0; i <= CS; i++) { float c = cosf(i * 1.5707963f / CS); if (c < 0) c = 0; ctab[0][i] = powf(c, 2 / 2.5f); ctab[1][i] = c; } }
+static void path(float x, float y, float w, float h, float r, float p[NPT][2]) { // clockwise from the top edge's right end
+	float half = (w < h ? w : h) / 2, e = r * 1.25f; const float *T = ctab[0]; int i, k, n = 0;
+	if (r < 0) r = e = 0;
+	if (e > half) { e = half; if (r > half * .9f) T = ctab[1]; } // pills stay truly round
+	for (k = 0; k < 4; k++) for (i = 0; i <= CS; i++, n++) {
+		float c = T[i], q = T[CS - i], X = (k & 1) ? c : q, Y = (k & 1) ? q : c; // X, Y: how far the point sits towards the side / the top or bottom
+		p[n][0] = k < 2 ? x + w - e + e * X : x + e - e * X; p[n][1] = (k == 0 || k == 3) ? y + e - e * Y : y + h - e + e * Y;
 	}
-	v[n] = v[1]; n++;
-	for (i = 0; i < n; i++) { v[i].z = 0; v[i].c = c; v[i].u = (u0 + .5f + (v[i].x - x) / w * (uw - 1)) * iw; v[i].v = (.5f + (v[i].y - y) / h * (m->h - 1)) * ih; }
-	sceGuDrawArray(GU_TRIANGLE_FAN, VT, n, 0, v);
+}
+static u32 clear_(u32 c) { return c & 0xFFFFFF; }
+static void band(float A[NPT][2], float B[NPT][2], u32 ca, u32 cb) { // strip between two outlines
+	VC *v = sceGuGetMemory((NPT + 1) * 2 * sizeof(VC)); int i;
+	for (i = 0; i <= NPT; i++) { int j = i % NPT; VC *p = v + i * 2; p[0].c = ca; p[0].x = A[j][0]; p[0].y = A[j][1]; p[0].z = 0; p[1].c = cb; p[1].x = B[j][0]; p[1].y = B[j][1]; p[1].z = 0; }
+	sceGuDrawArray(GU_TRIANGLE_STRIP, VCT, (NPT + 1) * 2, 0, v);
+}
+static u32 mixc(u32 a, u32 b, float t) { int i; u32 o = 0; if (t < 0) t = 0; if (t > 1) t = 1; for (i = 0; i < 32; i += 8) { int p = a >> i & 255, q = b >> i & 255; o |= (u32)(p + (int)((q - p) * t)) << i; } return o; }
+void rrect2(float x, float y, float w, float h, float r, u32 top, u32 bottom) {
+	float in[NPT][2], out[NPT][2]; int i; if ((HID(top) && HID(bottom)) || w < 2 || h < 2) return;
+	path(x + .5f, y + .5f, w - 1, h - 1, r - .5f, in); path(x - .5f, y - .5f, w + 1, h + 1, r + .5f, out); texture(0);
+	VC *v = sceGuGetMemory((NPT + 2 + (NPT + 1) * 2) * sizeof(VC)), *e = v + NPT + 2; v[0].x = x + w / 2; v[0].y = y + h / 2; v[0].z = 0; v[0].c = mixc(top, bottom, .5f);
+	for (i = 0; i <= NPT; i++) {
+		int j = i % NPT; u32 c = top == bottom ? top : mixc(top, bottom, (in[j][1] - y) / h); VC *p = e + i * 2;
+		v[i + 1].x = p[0].x = in[j][0]; v[i + 1].y = p[0].y = in[j][1]; v[i + 1].z = p[0].z = p[1].z = 0; v[i + 1].c = p[0].c = c; p[1].x = out[j][0]; p[1].y = out[j][1]; p[1].c = clear_(c);
+	}
+	sceGuDrawArray(GU_TRIANGLE_FAN, VCT, NPT + 2, 0, v); sceGuDrawArray(GU_TRIANGLE_STRIP, VCT, (NPT + 1) * 2, 0, e);
+}
+void rrect(float x, float y, float w, float h, float r, u32 c) { rrect2(x, y, w, h, r, c, c); }
+void rline(float x, float y, float w, float h, float r, float th, u32 c) { // outline drawn inside the given box
+	float a[NPT][2], b[NPT][2], d[NPT][2], e[NPT][2], k = th > 1 ? th - .5f : .5f; if (HID(c) || w < 4 || h < 4) return;
+	path(x - .5f, y - .5f, w + 1, h + 1, r + .5f, a); path(x + .5f, y + .5f, w - 1, h - 1, r - .5f, b); path(x + k, y + k, w - 2 * k, h - 2 * k, r - k, d); path(x + k + 1, y + k + 1, w - 2 * k - 2, h - 2 * k - 2, r - k - 1, e);
+	texture(0); band(a, b, clear_(c), c); band(b, d, c, c); band(d, e, c, clear_(c));
+}
+void rpoint(float x, float y, float w, float h, float r, float t, float *px, float *py) { // t 0..1 once round the outline
+	float p[NPT][2], len = 0, s; int i; path(x, y, w, h, r, p);
+	for (i = 0; i < NPT; i++) { int j = (i + 1) % NPT; len += hypotf(p[j][0] - p[i][0], p[j][1] - p[i][1]); }
+	for (i = 0, len *= t; i < NPT; i++) { int j = (i + 1) % NPT; s = hypotf(p[j][0] - p[i][0], p[j][1] - p[i][1]); if (len <= s) { float f = s > 0 ? len / s : 0; *px = p[i][0] + (p[j][0] - p[i][0]) * f; *py = p[i][1] + (p[j][1] - p[i][1]) * f; return; } len -= s; }
+	*px = p[0][0]; *py = p[0][1];
+}
+void rimg(const Img *m, float x, float y, float w, float h, float r, float crop, u32 c) { // rounded image; crop 1 = centre square
+	float in[NPT][2], out[NPT][2]; int i; if (HID(c) || w < 2) return;
+	path(x + .5f, y + .5f, w - 1, h - 1, r - .5f, in); path(x - .5f, y - .5f, w + 1, h + 1, r + .5f, out);
+	V *v = sceGuGetMemory((NPT + 2 + (NPT + 1) * 2) * sizeof(V)), *e = v + NPT + 2; bindImg(m);
+	float uw = m->w * (1 - crop * (1 - 80.f / 144)), u0 = (m->w - uw) / 2; int n = NPT + 2 + (NPT + 1) * 2;
+	v[0].x = x + w / 2; v[0].y = y + h / 2; v[0].c = c;
+	for (i = 0; i <= NPT; i++) { int j = i % NPT; v[i + 1].x = e[i * 2].x = in[j][0]; v[i + 1].y = e[i * 2].y = in[j][1]; v[i + 1].c = e[i * 2].c = c; e[i * 2 + 1].x = out[j][0]; e[i * 2 + 1].y = out[j][1]; e[i * 2 + 1].c = clear_(c); }
+	for (i = 0; i < n; i++) { float a = (v[i].x - x) / w, b = (v[i].y - y) / h; a = a < 0 ? 0 : a > 1 ? 1 : a; b = b < 0 ? 0 : b > 1 ? 1 : b; v[i].z = 0; v[i].u = (u0 + .5f + a * (uw - 1)) * iw; v[i].v = (.5f + b * (m->h - 1)) * ih; }
+	sceGuDrawArray(GU_TRIANGLE_FAN, VT, NPT + 2, 0, v); sceGuDrawArray(GU_TRIANGLE_STRIP, VT, (NPT + 1) * 2, 0, e);
+}
+// A picture larger than one texture: drawn in small windows onto the same buffer, turned by ang around its centre.
+void photo(const Img *m, float cx, float cy, float s, float ang, float a) {
+	int x, y, i; float ca = cosf(ang), sa = sinf(ang); u32 c = rgba(255, 255, 255, a); if (HID(c) || !m->px) return;
+	texture(1); sceGuTexMode(GU_PSM_8888, 0, 0, 0); bound = 0;
+	for (y = 0; y < m->h; y += 128) for (x = 0; x < m->w; x += 64) {
+		int w = m->w - x < 64 ? m->w - x : 64, h = m->h - y < 128 ? m->h - y : 128; V *v = sceGuGetMemory(4 * sizeof(V));
+		sceGuTexImage(0, 128, 256, m->bw, (u32 *)m->px + y * m->bw + x);
+		for (i = 0; i < 4; i++) { float lx = x + (i & 1) * w, ly = y + (i >> 1) * h, u = lx - x, t = ly - y; if (lx >= m->w) u -= .5f; if (ly >= m->h) t -= .5f; if (lx <= 0) u += .5f; if (ly <= 0) t += .5f; lx = (lx - m->w * .5f) * s; ly = (ly - m->h * .5f) * s; v[i].u = u / 128; v[i].v = t / 256; v[i].c = c; v[i].x = cx + lx * ca - ly * sa; v[i].y = cy + lx * sa + ly * ca; v[i].z = 0; }
+		sceGuDrawArray(GU_TRIANGLE_STRIP, VT, 4, 0, v);
+	}
 }
 // ---- text -------------------------------------------------------------------------------------
 int utf8(const char **s) {

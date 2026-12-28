@@ -9,13 +9,13 @@ extern short bin_nav_end[], bin_ok_end[], bin_back_end[], bin_boot_end[], bin_en
 typedef struct { const short *p; int n, ch; u32 step; } Smp;
 typedef struct { const Smp *s; u32 i, frac; } Voice;
 static Smp smp[S_N], mus; static Voice vo[5]; static volatile int q[8], qw, qr, run = 1; static SceUID th;
-volatile int musicVol = 0, musicOpen = 0, sfxOn = 1;
+volatile int musicVol = 0, musicOpen = 0, sfxOn = 1, plLevel;
 #define N 512
 static short __attribute__((aligned(64))) out[2][N * 2];
 
 static int mixer(SceSize a, void *b) {
 	int ch = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, N, PSP_AUDIO_FORMAT_STEREO), k = 0, i, j, vol = 0, open = 0, l1 = 0, r1 = 0, l2 = 0, r2 = 0;
-	u32 mi = 0, mf = 0;
+	u32 mi = 0, mf = 0, pf = 0; int pv = 0, lev = 0;
 	if (ch < 0) return 0;
 	while (run) {
 		short *o = out[k]; k ^= 1;
@@ -24,7 +24,9 @@ static int mixer(SceSize a, void *b) {
 			for (j = 0; j < 5; j++) { if (!vo[j].s) { best = j; break; } if (vo[j].i > vo[best].i) best = j; }
 			vo[best].i = vo[best].frac = 0; vo[best].s = &smp[id];
 		}
-		int vt = musicVol * 128, ot = musicOpen * 128;
+		int own = plTrack >= 0, pt = own && !plPaused ? 4096 : 0, used = 0; u32 pstep = (u32)((u64)ringRate * 65536 / 44100); lev = 0;
+		int vt = own ? 0 : musicVol * 128, // the ambience steps aside for the listener's own music
+			 ot = musicOpen * 128;
 		for (i = 0; i < N; i++) {
 			int L = 0, R = 0;
 			if (vol != vt) vol += vol < vt ? 1 : -1;       // about 0.7 s across the full range
@@ -38,12 +40,18 @@ static int mixer(SceSize a, void *b) {
 				L = (l2 * (vol >> 1)) >> 14; R = (r2 * (vol >> 1)) >> 14;
 				mf += mus.step; mi += mf >> 16; mf &= 0xFFFF; if (mi >= (u32)mus.n) mi -= mus.n;
 			}
+			if (pv != pt) pv += pv < pt ? 1 : -1; // about 0.1 s, so pausing never clicks
+			if (pv > 0 && ringW - ringR > 1) {
+				u32 k = ringR & (RINGN - 1), k2 = (k + 1) & (RINGN - 1); int f = pf >> 2, l = ring[k * 2] + (((ring[k2 * 2] - ring[k * 2]) * f) >> 14), r = ring[k * 2 + 1] + (((ring[k2 * 2 + 1] - ring[k * 2 + 1]) * f) >> 14);
+				L += l * pv >> 12; R += r * pv >> 12; if (!(i & 7)) lev += (l < 0 ? -l : l) + (r < 0 ? -r : r); pf += pstep; ringR += pf >> 16; used += pf >> 16; pf &= 0xFFFF;
+			}
 			for (j = 0; j < 5; j++) if (vo[j].s) {
 				Voice *v = &vo[j]; const short *p = v->s->p + v->i * v->s->ch; L += p[0]; R += p[v->s->ch - 1];
 				v->frac += v->s->step; v->i += v->frac >> 16; v->frac &= 0xFFFF; if (v->i >= (u32)v->s->n) v->s = 0;
 			}
 			o[i * 2] = L > 32767 ? 32767 : L < -32768 ? -32768 : L; o[i * 2 + 1] = R > 32767 ? 32767 : R < -32768 ? -32768 : R;
 		}
+		if (used) pl_count(used); plLevel = lev / (N / 4);
 		sceAudioOutputPannedBlocking(ch, PSP_AUDIO_VOLUME_MAX, PSP_AUDIO_VOLUME_MAX, o);
 	}
 	sceAudioChRelease(ch); return 0;
